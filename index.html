@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A股 市盈率(PE-TTM) 正态分布估值工作台</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      margin: 0;
+      padding: 24px;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 24px 28px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      padding: 10px 14px;
+      font-size: 15px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: #2563eb; }
+    select {
+      padding: 10px 12px;
+      font-size: 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+    }
+    button.primary {
+      padding: 10px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      background: #2563eb;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.primary:hover { background: #1d4ed8; }
+    button.primary:disabled { background: #94a3b8; cursor: not-allowed; }
+    .quick-tags {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      font-size: 13px;
+      align-items: center;
+      color: #64748b;
+    }
+    .tag {
+      padding: 4px 10px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      cursor: pointer;
+      color: #334155;
+    }
+    .tag:hover { background: #e2e8f0; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 12px; color: #64748b; }
+    .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    #status-msg {
+      font-size: 14px;
+      color: #64748b;
+      margin-bottom: 12px;
+      min-height: 20px;
+    }
+    #status-msg.error { color: #dc2626; }
+    #chart { width: 100%; height: 480px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h2 style="margin:0 0 4px;">A股 市盈率 (PE-TTM) 正态分布估值工作台</h2>
+        <div style="font-size:13px; color:#64748b;">输入任意 A 股公司代码或名称，自动绘制历史 PE-TTM 趋势图与「均值 ± 1倍标准差」参考线</div>
+      </div>
+    </div>
+
+    <div class="search-bar">
+      <input id="query" type="text" placeholder="输入股票代码或名称，如：600036、招商银行、紫金矿业" value="招商银行" />
+      <select id="years">
+        <option value="5">近 5 年</option>
+        <option value="8" selected>近 8 年</option>
+        <option value="10">近 10 年</option>
+        <option value="0">全部历史</option>
+      </select>
+      <button id="search-btn" class="primary" onclick="runQuery()">查询分析</button>
+    </div>
+
+    <div class="quick-tags">
+      <span>快捷示例：</span>
+      <span class="tag" onclick="quickSearch('紫金矿业')">紫金矿业 (601899)</span>
+      <span class="tag" onclick="quickSearch('招商银行')">招商银行 (600036)</span>
+      <span class="tag" onclick="quickSearch('贵州茅台')">贵州茅台 (600519)</span>
+      <span class="tag" onclick="quickSearch('宁德时代')">宁德时代 (300750)</span>
+      <span class="tag" onclick="quickSearch('中国平安')">中国平安 (601318)</span>
+    </div>
+
+    <div id="status-msg"></div>
+
+    <div class="stats" id="stats-panel" style="display:none;">
+      <div class="stat-card">
+        <div class="stat-label" id="lbl-cur">当前 PE-TTM</div>
+        <div class="stat-val" id="val-cur">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">历史分位点</div>
+        <div class="stat-val" id="val-pct">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label" style="color:#dc2626;">高估线 (均值+标准差)</div>
+        <div class="stat-val" style="color:#dc2626;" id="val-upper">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label" style="color:#2563eb;">均值线</div>
+        <div class="stat-val" style="color:#2563eb;" id="val-mean">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label" style="color:#16a34a;">低估线 (均值-标准差)</div>
+        <div class="stat-val" style="color:#16a34a;" id="val-lower">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">当前所处区间</div>
+        <div class="stat-val" style="font-size:15px; line-height:1.4;" id="val-zone">-</div>
+      </div>
+    </div>
+
+    <div id="chart"></div>
+  </div>
+
+  <script>
+    const chart = echarts.init(document.getElementById('chart'));
+    window.addEventListener('resize', () => chart.resize());
+
+    document.getElementById('query').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') runQuery();
+    });
+
+    function quickSearch(q) {
+      document.getElementById('query').value = q;
+      runQuery();
+    }
+
+    async function runQuery() {
+      const q = document.getElementById('query').value.trim();
+      const years = document.getElementById('years').value;
+      const btn = document.getElementById('search-btn');
+      const status = document.getElementById('status-msg');
+
+      if (!q) {
+        status.className = 'error';
+        status.textContent = '请输入股票代码或名称';
+        return;
+      }
+
+      btn.disabled = true;
+      status.className = '';
+      status.textContent = `正在查询「${q}」的历史市盈率数据，请稍候...`;
+
+      try {
+        const resp = await fetch(`/api/pe?q=${encodeURIComponent(q)}&years=${years}`);
+        const data = await resp.json();
+        if (!resp.ok || data.error) {
+          throw new Error(data.error || '查询失败');
+        }
+
+        document.getElementById('stats-panel').style.display = 'grid';
+        document.getElementById('lbl-cur').textContent = `当前 PE-TTM (${data.current_date})`;
+        document.getElementById('val-cur').textContent = data.current_pe.toFixed(2);
+        document.getElementById('val-pct').textContent = `${data.percentile.toFixed(1)}%`;
+        document.getElementById('val-upper').textContent = data.upper.toFixed(2);
+        document.getElementById('val-mean').textContent = data.mean.toFixed(2);
+        document.getElementById('val-lower').textContent = data.lower.toFixed(2);
+        document.getElementById('val-zone').textContent = data.zone;
+
+        status.textContent = `${data.name} (${data.symbol}) · 数据区间：${data.start_date} 至 ${data.current_date}（共 ${data.count} 个采样点）`;
+
+        chart.setOption({
+          title: {
+            text: `${data.name} (${data.symbol}) 市盈率 (PE-TTM) 趋势图`,
+            left: 'center',
+            textStyle: { fontSize: 16 }
+          },
+          tooltip: { trigger: 'axis' },
+          grid: { left: '5%', right: '8%', top: '12%', bottom: '12%', containLabel: true },
+          xAxis: { type: 'category', data: data.dates },
+          yAxis: { type: 'value', name: 'PE-TTM', scale: true },
+          dataZoom: [{ type: 'inside' }, { type: 'slider' }],
+          series: [{
+            name: 'PE-TTM',
+            type: 'line',
+            data: data.values,
+            showSymbol: false,
+            lineStyle: { width: 2, color: '#0f172a' },
+            markLine: {
+              symbol: 'none',
+              label: { position: 'end', formatter: '{b}: {c}' },
+              data: [
+                { name: '高估线', yAxis: data.upper, lineStyle: { color: '#dc2626', type: 'dashed', width: 2 } },
+                { name: '均值', yAxis: data.mean, lineStyle: { color: '#2563eb', type: 'solid', width: 2 } },
+                { name: '低估线', yAxis: data.lower, lineStyle: { color: '#16a34a', type: 'dashed', width: 2 } }
+              ]
+            }
+          }]
+        }, true);
+      } catch (err) {
+        status.className = 'error';
+        status.textContent = `查询出错：${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    runQuery();
+  </script>
+</body>
+</html>

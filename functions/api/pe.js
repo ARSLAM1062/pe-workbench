@@ -1,0 +1,139 @@
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
+
+async function resolveStock(query) {
+  const q = (query || "").trim();
+  if (!q) throw new Error("请输入股票代码或名称");
+
+  const codeMatch = q.match(/\b(\d{6})\b/);
+  if (codeMatch) {
+    const code = codeMatch[1];
+    try {
+      const url = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(code)}&type=14&token=D43BF722C8E33BDC906FB84D85E726E1`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+      const hit = data?.QuotationCodeTable?.Data?.[0];
+      return { symbol: code, name: hit?.Name || code };
+    } catch {
+      return { symbol: code, name: code };
+    }
+  }
+
+  const url = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(q)}&type=14&token=D43BF722C8E33BDC906FB84D85E726E1`;
+  const resp = await fetch(url);
+  const data = await resp.json();
+  const list = data?.QuotationCodeTable?.Data || [];
+  const aShare = list.find((item) => /^\d{6}$/.test(item.Code)) || list[0];
+  if (!aShare) {
+    throw new Error(`未找到匹配的 A 股公司：${q}`);
+  }
+  return { symbol: aShare.Code, name: aShare.Name };
+}
+
+async function fetchBaiduPE(symbol) {
+  const params = new URLSearchParams({
+    openapi: "1",
+    dspName: "iphone",
+    tn: "tangram",
+    client: "app",
+    query: "市盈率(TTM)",
+    code: symbol,
+    word: symbol,
+    resource_id: "5429",
+    ma_ver: "4",
+    finClientType: "pc",
+  });
+  const url = `https://gushitong.baidu.com/opendata?${params.toString()}`;
+  const resp = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      "Referer": "https://gushitong.baidu.com/",
+    },
+  });
+  const data = await resp.json();
+  const chartInfo = data?.Result?.[0]?.DisplayData?.resultData?.tplData?.result?.chartInfo?.[0];
+  const rawBody = chartInfo?.body;
+  if (!Array.isArray(rawBody) || rawBody.length === 0) {
+    throw new Error(`未能获取到 ${symbol} 的市盈率数据`);
+  }
+
+  const points = rawBody
+    .map((row) => ({
+      date: String(row[0] || "").slice(0, 10),
+      value: Number(row[1]),
+    }))
+    .filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Number.isFinite(p.value))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (points.length === 0) {
+    throw new Error(`${symbol} 无有效市盈率数据`);
+  }
+  return points;
+}
+
+export async function onRequestGet(context) {
+  try {
+    const url = new URL(context.request.url);
+    const q = url.searchParams.get("q") || "";
+    const yearsParam = parseInt(url.searchParams.get("years") || "8", 10);
+    const years = Number.isFinite(yearsParam) ? yearsParam : 8;
+
+    const { symbol, name } = await resolveStock(q);
+    let points = await fetchBaiduPE(symbol);
+
+    if (years > 0) {
+      const latest = new Date(points[points.length - 1].date);
+      const cutoff = new Date(latest);
+      cutoff.setFullYear(cutoff.getFullYear() - years);
+      const cutoffStr = cutoff.toISOString().slice(0, 10);
+      points = points.filter((p) => p.date >= cutoffStr);
+    }
+
+    if (points.length === 0) {
+      throw new Error(`${name}(${symbol}) 在所选时间区间内无有效数据`);
+    }
+
+    const values = points.map((p) => p.value);
+    const n = values.length;
+    const mean = values.reduce((acc, v) => acc + v, 0) / n;
+    const variance = n > 1 ? values.reduce((acc, v) => acc + (v - mean) ** 2, 0) / (n - 1) : 0;
+    const std = Math.sqrt(variance);
+    const upper = mean + std;
+    const lower = mean - std;
+
+    const currentPe = values[n - 1];
+    const currentDate = points[n - 1].date;
+    const startDate = points[0].date;
+    const percentile = (values.filter((v) => v <= currentPe).length / n) * 100;
+
+    let zone = "合理区间（均值±1倍标准差之间）";
+    if (currentPe >= upper) zone = "高估区间（高于 均值+1倍标准差）";
+    else if (currentPe <= lower) zone = "低估区间（低于 均值-1倍标准差）";
+
+    return jsonResponse({
+      symbol,
+      name,
+      start_date: startDate,
+      current_date: currentDate,
+      count: n,
+      current_pe: Number(currentPe.toFixed(2)),
+      percentile: Number(percentile.toFixed(1)),
+      mean: Number(mean.toFixed(2)),
+      std: Number(std.toFixed(2)),
+      upper: Number(upper.toFixed(2)),
+      lower: Number(lower.toFixed(2)),
+      zone,
+      dates: points.map((p) => p.date),
+      values: values.map((v) => Number(v.toFixed(2))),
+    });
+  } catch (err) {
+    return jsonResponse({ error: err.message || "查询失败" }, 400);
+  }
+}
