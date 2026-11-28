@@ -8,9 +8,25 @@ function jsonResponse(payload, status = 200) {
   });
 }
 
+const INDEX_MAP = {
+  "000300": "沪深300",
+  "399006": "创业板指",
+  "000905": "中证500",
+  "000001": "上证指数",
+  "399001": "深证成指",
+  "000688": "科创50",
+};
+
 async function resolveStock(query) {
   const q = (query || "").trim();
-  if (!q) throw new Error("请输入股票代码或名称");
+  if (!q) throw new Error("请输入股票/指数代码或名称");
+
+  // 优先匹配常见指数名称
+  for (const [code, name] of Object.entries(INDEX_MAP)) {
+    if (q === name || q === code) {
+      return { symbol: code, name, isIndex: true };
+    }
+  }
 
   const codeMatch = q.match(/\b(\d{6})\b/);
   if (codeMatch) {
@@ -20,9 +36,9 @@ async function resolveStock(query) {
       const resp = await fetch(url);
       const data = await resp.json();
       const hit = data?.QuotationCodeTable?.Data?.[0];
-      return { symbol: code, name: hit?.Name || code };
+      return { symbol: code, name: hit?.Name || code, isIndex: false };
     } catch {
-      return { symbol: code, name: code };
+      return { symbol: code, name: code, isIndex: false };
     }
   }
 
@@ -32,9 +48,9 @@ async function resolveStock(query) {
   const list = data?.QuotationCodeTable?.Data || [];
   const aShare = list.find((item) => /^\d{6}$/.test(item.Code)) || list[0];
   if (!aShare) {
-    throw new Error(`未找到匹配的 A 股公司：${q}`);
+    throw new Error(`未找到匹配的 A 股或指数：${q}`);
   }
-  return { symbol: aShare.Code, name: aShare.Name };
+  return { symbol: aShare.Code, name: aShare.Name, isIndex: false };
 }
 
 async function fetchBaiduPE(symbol) {

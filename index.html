@@ -108,7 +108,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 12px;
+      padding: 9px 10px;
       border-radius: 10px;
       background: rgba(15, 23, 42, 0.6);
       border: 1px solid transparent;
@@ -127,8 +127,70 @@
       border-color: rgba(59, 130, 246, 0.45);
     }
 
-    .watch-name { font-size: 14px; font-weight: 600; }
-    .watch-code { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .watch-info { display: flex; flex-direction: column; gap: 2px; }
+    .watch-name { font-size: 13px; font-weight: 600; }
+    .watch-code { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .watch-del {
+      opacity: 0.45;
+      font-size: 14px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    .watch-del:hover { opacity: 1; background: rgba(244, 63, 94, 0.2); color: var(--red); }
+
+    .add-watch-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .add-watch-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+      background: #060b16;
+      border: 1px solid var(--border);
+      color: var(--text);
+      outline: none;
+    }
+    .add-watch-row button {
+      padding: 7px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      background: rgba(59, 130, 246, 0.15);
+      color: #93c5fd;
+      cursor: pointer;
+    }
+    .add-watch-row button:hover { background: rgba(59, 130, 246, 0.3); }
+
+    .chart-card { position: relative; }
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 11, 20, 0.65);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+      z-index: 10;
+      font-size: 14px;
+      color: var(--cyan);
+      gap: 10px;
+    }
+    .loading-overlay.show { display: flex; }
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(56, 189, 248, 0.25);
+      border-top-color: var(--cyan);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     /* 估值水位条 */
     .gauge-box {
@@ -304,28 +366,11 @@
       </div>
 
       <div>
-        <div class="section-title">快捷自选标的</div>
-        <div class="watchlist" id="watchlist">
-          <div class="watch-item active" data-q="招商银行" onclick="quickSearch('招商银行')">
-            <span class="watch-name">招商银行</span>
-            <span class="watch-code">600036</span>
-          </div>
-          <div class="watch-item" data-q="紫金矿业" onclick="quickSearch('紫金矿业')">
-            <span class="watch-name">紫金矿业</span>
-            <span class="watch-code">601899</span>
-          </div>
-          <div class="watch-item" data-q="贵州茅台" onclick="quickSearch('贵州茅台')">
-            <span class="watch-name">贵州茅台</span>
-            <span class="watch-code">600519</span>
-          </div>
-          <div class="watch-item" data-q="宁德时代" onclick="quickSearch('宁德时代')">
-            <span class="watch-name">宁德时代</span>
-            <span class="watch-code">300750</span>
-          </div>
-          <div class="watch-item" data-q="中国平安" onclick="quickSearch('中国平安')">
-            <span class="watch-name">中国平安</span>
-            <span class="watch-code">601318</span>
-          </div>
+        <div class="section-title">自选标的（点击切换 · 可增删）</div>
+        <div class="watchlist" id="watchlist"></div>
+        <div class="add-watch-row">
+          <input id="new-watch" type="text" placeholder="添加代码/名称" />
+          <button onclick="addWatchItem()">+ 添加</button>
         </div>
       </div>
 
@@ -385,8 +430,14 @@
       </div>
 
       <div class="charts-grid">
-        <div class="card"><div id="chart-line"></div></div>
-        <div class="card"><div id="chart-dist"></div></div>
+        <div class="card chart-card">
+          <div class="loading-overlay" id="loading-line"><div class="spinner"></div><span>正在加载趋势图...</span></div>
+          <div id="chart-line"></div>
+        </div>
+        <div class="card chart-card">
+          <div class="loading-overlay" id="loading-dist"><div class="spinner"></div><span>正在计算分布...</span></div>
+          <div id="chart-dist"></div>
+        </div>
       </div>
     </main>
   </div>
@@ -403,11 +454,63 @@
       if (e.key === 'Enter') runQuery();
     });
 
+    const DEFAULT_WATCHLIST = [
+      { name: '招商银行', code: '600036' },
+      { name: '紫金矿业', code: '601899' },
+      { name: '沪深300', code: '000300' },
+      { name: '创业板指', code: '399006' },
+      { name: '贵州茅台', code: '600519' }
+    ];
+    let watchlist = JSON.parse(localStorage.getItem('pe_watchlist') || 'null') || DEFAULT_WATCHLIST;
+    const queryCache = new Map();
+
+    function saveWatchlist() {
+      localStorage.setItem('pe_watchlist', JSON.stringify(watchlist));
+    }
+
+    function renderWatchlist(activeQ = '') {
+      const container = document.getElementById('watchlist');
+      container.innerHTML = '';
+      watchlist.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'watch-item' + (activeQ === item.name || activeQ === item.code ? ' active' : '');
+        div.onclick = () => quickSearch(item.name);
+        div.innerHTML = `
+          <div class="watch-info">
+            <span class="watch-name">${item.name}</span>
+            <span class="watch-code">${item.code}</span>
+          </div>
+          <span class="watch-del" title="移除" onclick="event.stopPropagation(); removeWatchItem(${idx})">×</span>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function addWatchItem() {
+      const input = document.getElementById('new-watch');
+      const val = input.value.trim();
+      if (!val) return;
+      if (!watchlist.some(w => w.name === val || w.code === val)) {
+        watchlist.unshift({ name: val, code: /^\d{6}$/.test(val) ? val : '自定义' });
+        saveWatchlist();
+      }
+      input.value = '';
+      quickSearch(val);
+    }
+
+    function removeWatchItem(idx) {
+      watchlist.splice(idx, 1);
+      saveWatchlist();
+      renderWatchlist(document.getElementById('query').value.trim());
+    }
+
+    document.getElementById('new-watch').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addWatchItem();
+    });
+
     function quickSearch(q) {
       document.getElementById('query').value = q;
-      document.querySelectorAll('.watch-item').forEach(el => {
-        el.classList.toggle('active', el.dataset.q === q);
-      });
+      renderWatchlist(q);
       runQuery();
     }
 
@@ -463,12 +566,19 @@
       btn.disabled = true;
       statusBar.className = 'status-bar';
       statusMsg.textContent = `正在拉取「${q}」的历史市盈率数据...`;
+      document.getElementById('loading-line').classList.add('show');
+      document.getElementById('loading-dist').classList.add('show');
 
       try {
-        const resp = await fetch(`/api/pe?q=${encodeURIComponent(q)}&years=${years}`);
-        const data = await resp.json();
-        if (!resp.ok || data.error) {
-          throw new Error(data.error || '查询失败');
+        const cacheKey = `${q}_${years}`;
+        let data = queryCache.get(cacheKey);
+        if (!data) {
+          const resp = await fetch(`/api/pe?q=${encodeURIComponent(q)}&years=${years}`);
+          data = await resp.json();
+          if (!resp.ok || data.error) {
+            throw new Error(data.error || '查询失败');
+          }
+          queryCache.set(cacheKey, data);
         }
 
         document.getElementById('metrics-grid').style.display = 'grid';
@@ -602,9 +712,12 @@
         statusMsg.textContent = `查询出错：${err.message}`;
       } finally {
         btn.disabled = false;
+        document.getElementById('loading-line').classList.remove('show');
+        document.getElementById('loading-dist').classList.remove('show');
       }
     }
 
+    renderWatchlist('招商银行');
     runQuery();
   </script>
 </body>
