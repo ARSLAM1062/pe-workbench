@@ -139,32 +139,26 @@
     }
     .watch-del:hover { opacity: 1; background: rgba(244, 63, 94, 0.2); color: var(--red); }
 
-    .add-watch-row {
-      display: flex;
-      gap: 6px;
-      margin-top: 10px;
-    }
-    .add-watch-row input {
-      flex: 1;
-      min-width: 0;
-      padding: 7px 10px;
+    .fav-btn {
+      padding: 5px 12px;
       font-size: 12px;
-      border-radius: 8px;
-      background: #060b16;
-      border: 1px solid var(--border);
-      color: var(--text);
-      outline: none;
-    }
-    .add-watch-row button {
-      padding: 7px 10px;
-      font-size: 12px;
-      border-radius: 8px;
-      border: 1px solid rgba(59, 130, 246, 0.4);
-      background: rgba(59, 130, 246, 0.15);
-      color: #93c5fd;
+      font-weight: 600;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.7);
+      color: #cbd5e1;
       cursor: pointer;
+      transition: all 0.2s ease;
     }
-    .add-watch-row button:hover { background: rgba(59, 130, 246, 0.3); }
+    .fav-btn:hover {
+      border-color: #f59e0b;
+      color: #fbbf24;
+    }
+    .fav-btn.active {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fbbf24;
+    }
 
     .chart-card { position: relative; }
     .loading-overlay {
@@ -366,12 +360,8 @@
       </div>
 
       <div>
-        <div class="section-title">自选标的（点击切换 · 可增删）</div>
+        <div class="section-title">自选标的（点击秒切 · 可移除）</div>
         <div class="watchlist" id="watchlist"></div>
-        <div class="add-watch-row">
-          <input id="new-watch" type="text" placeholder="添加代码/名称" />
-          <button onclick="addWatchItem()">+ 添加</button>
-        </div>
       </div>
 
       <div class="gauge-box" id="gauge-box" style="display:none;">
@@ -403,7 +393,10 @@
 
       <div class="status-bar" id="status-bar">
         <span id="status-msg">准备就绪</span>
-        <span class="source-badge" id="source-badge" style="display:none;"></span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="fav-btn" id="fav-btn" style="display:none;" onclick="toggleFavorite()">☆ 加入自选</button>
+          <span class="source-badge" id="source-badge" style="display:none;"></span>
+        </div>
       </div>
 
       <div class="metrics-grid" id="metrics-grid" style="display:none;">
@@ -486,32 +479,59 @@
       });
     }
 
-    function addWatchItem() {
-      const input = document.getElementById('new-watch');
-      const val = input.value.trim();
-      if (!val) return;
-      if (!watchlist.some(w => w.name === val || w.code === val)) {
-        watchlist.unshift({ name: val, code: /^\d{6}$/.test(val) ? val : '自定义' });
-        saveWatchlist();
+    let currentStock = null;
+
+    function updateFavBtn() {
+      const btn = document.getElementById('fav-btn');
+      if (!currentStock) {
+        btn.style.display = 'none';
+        return;
       }
-      input.value = '';
-      quickSearch(val);
+      btn.style.display = 'inline-block';
+      const exists = watchlist.some(w => w.code === currentStock.symbol || w.name === currentStock.name);
+      btn.classList.toggle('active', exists);
+      btn.textContent = exists ? '★ 已在自选' : '☆ 加入自选';
+    }
+
+    function toggleFavorite() {
+      if (!currentStock) return;
+      const idx = watchlist.findIndex(w => w.code === currentStock.symbol || w.name === currentStock.name);
+      if (idx >= 0) {
+        watchlist.splice(idx, 1);
+      } else {
+        watchlist.unshift({ name: currentStock.name, code: currentStock.symbol });
+      }
+      saveWatchlist();
+      renderWatchlist(currentStock.name);
+      updateFavBtn();
     }
 
     function removeWatchItem(idx) {
       watchlist.splice(idx, 1);
       saveWatchlist();
       renderWatchlist(document.getElementById('query').value.trim());
+      updateFavBtn();
     }
-
-    document.getElementById('new-watch').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') addWatchItem();
-    });
 
     function quickSearch(q) {
       document.getElementById('query').value = q;
       renderWatchlist(q);
       runQuery();
+    }
+
+    async function preloadWatchlist(years, activeQ) {
+      for (const item of watchlist) {
+        if (item.name === activeQ || item.code === activeQ) continue;
+        const key = `${item.name}_${years}`;
+        if (queryCache.has(key)) continue;
+        try {
+          const resp = await fetch(`/api/pe?q=${encodeURIComponent(item.name)}&years=${years}`);
+          const data = await resp.json();
+          if (resp.ok && !data.error) {
+            queryCache.set(key, data);
+          }
+        } catch {}
+      }
     }
 
     function buildHistogram(values, currentPe, binsCount = 10) {
@@ -580,6 +600,13 @@
           }
           queryCache.set(cacheKey, data);
         }
+
+        currentStock = { symbol: data.symbol, name: data.name };
+        updateFavBtn();
+        renderWatchlist(data.name);
+
+        const nextUrl = `${window.location.pathname}?q=${encodeURIComponent(data.symbol)}&years=${years}`;
+        window.history.replaceState(null, '', nextUrl);
 
         document.getElementById('metrics-grid').style.display = 'grid';
         document.getElementById('gauge-box').style.display = 'block';
@@ -717,8 +744,14 @@
       }
     }
 
-    renderWatchlist('招商银行');
-    runQuery();
+    const urlParams = new URLSearchParams(window.location.search);
+    const initQ = urlParams.get('q') || '招商银行';
+    const initYears = urlParams.get('years') || '8';
+    document.getElementById('query').value = initQ;
+    document.getElementById('years').value = initYears;
+
+    renderWatchlist(initQ);
+    runQuery().then(() => preloadWatchlist(initYears, initQ));
   </script>
 </body>
 </html>
