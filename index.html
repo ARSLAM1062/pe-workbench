@@ -3,152 +3,212 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>A股 市盈率(PE-TTM) 智能估值工作台</title>
+  <title>A股 市盈率(PE-TTM) 投研估值工作台</title>
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
   <style>
     :root {
-      --bg-base: #060b16;
-      --bg-card: rgba(15, 23, 42, 0.72);
-      --border-subtle: rgba(148, 163, 184, 0.16);
-      --text-primary: #f8fafc;
-      --text-secondary: #94a3b8;
-      --accent-blue: #3b82f6;
-      --accent-cyan: #06b6d4;
-      --danger: #f43f5e;
-      --success: #10b981;
-      --warning: #f59e0b;
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-hover: #162036;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #3b82f6;
+      --cyan: #38bdf8;
+      --red: #f43f5e;
+      --green: #10b981;
     }
 
     * { box-sizing: border-box; }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
       margin: 0;
-      padding: 28px 20px 48px;
+      padding: 20px;
       min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
       background:
-        radial-gradient(circle at 15% 10%, rgba(59, 130, 246, 0.14), transparent 35%),
-        radial-gradient(circle at 85% 20%, rgba(6, 182, 212, 0.10), transparent 35%),
-        var(--bg-base);
-      color: var(--text-primary);
-      overflow-x: hidden;
+        radial-gradient(circle at 10% 0%, rgba(59, 130, 246, 0.12), transparent 35%),
+        radial-gradient(circle at 90% 10%, rgba(16, 185, 129, 0.08), transparent 30%),
+        var(--bg);
+      color: var(--text);
     }
 
-    .container {
-      max-width: 1180px;
+    .bento-layout {
+      max-width: 1320px;
       margin: 0 auto;
-      background: var(--bg-card);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--border-subtle);
-      border-radius: 20px;
-      padding: 28px 32px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-      animation: fadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 16px;
+      animation: fadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(14px); }
+      from { opacity: 0; transform: translateY(10px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    .header {
+    @media (max-width: 960px) {
+      .bento-layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+    }
+
+    /* 左侧边栏 */
+    .sidebar {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-bottom: 22px;
-      padding-bottom: 18px;
-      border-bottom: 1px solid var(--border-subtle);
+      flex-direction: column;
+      gap: 16px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
     }
 
     .brand-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 800;
-      font-size: 18px;
+      font-size: 15px;
       color: #fff;
-      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.35);
     }
 
-    .brand h2 {
-      margin: 0 0 4px;
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-    }
+    .brand-title { font-size: 15px; font-weight: 700; }
+    .brand-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-    .brand-sub {
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-
-    .badge {
+    .section-title {
       font-size: 12px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: rgba(59, 130, 246, 0.12);
-      border: 1px solid rgba(59, 130, 246, 0.3);
-      color: #93c5fd;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 10px;
     }
 
-    .search-bar {
+    .watchlist {
       display: flex;
-      gap: 12px;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .watch-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .watch-item:hover {
+      background: var(--panel-hover);
+      border-color: rgba(148, 163, 184, 0.28);
+      transform: translateX(2px);
+    }
+
+    .watch-item.active {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+
+    .watch-name { font-size: 14px; font-weight: 600; }
+    .watch-code { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    /* 估值水位条 */
+    .gauge-box {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .gauge-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--green) 0%, var(--blue) 50%, var(--red) 100%);
+      position: relative;
+      margin: 10px 0 8px;
+    }
+
+    .gauge-pin {
+      position: absolute;
+      top: -4px;
+      width: 4px;
+      height: 16px;
+      background: #fff;
+      border-radius: 2px;
+      box-shadow: 0 0 8px #fff;
+      transition: left 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .gauge-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 右侧主区域 */
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .search-card {
+      display: flex;
+      gap: 10px;
       flex-wrap: wrap;
       align-items: center;
-      margin-bottom: 14px;
-    }
-
-    .input-wrap {
-      flex: 1;
-      min-width: 250px;
-      position: relative;
     }
 
     input[type="text"] {
-      width: 100%;
-      padding: 12px 16px;
-      font-size: 15px;
-      color: var(--text-primary);
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--border-subtle);
+      flex: 1;
+      min-width: 220px;
+      padding: 11px 14px;
+      font-size: 14px;
+      color: var(--text);
+      background: #060b16;
+      border: 1px solid var(--border);
       border-radius: 10px;
       outline: none;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
 
     input[type="text"]:focus {
-      border-color: var(--accent-blue);
+      border-color: var(--blue);
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
     }
 
     select {
-      padding: 12px 14px;
+      padding: 11px 12px;
       font-size: 14px;
-      color: var(--text-primary);
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--border-subtle);
+      color: var(--text);
+      background: #060b16;
+      border: 1px solid var(--border);
       border-radius: 10px;
       outline: none;
       cursor: pointer;
     }
 
     button.primary {
-      padding: 12px 24px;
-      font-size: 15px;
+      padding: 11px 22px;
+      font-size: 14px;
       font-weight: 600;
       color: #fff;
       background: linear-gradient(135deg, #2563eb, #0284c7);
@@ -164,176 +224,180 @@
       box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
     }
 
-    button.primary:active:not(:disabled) { transform: translateY(0); }
     button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .quick-tags {
+    .status-bar {
       display: flex;
-      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
-      margin-bottom: 20px;
-      font-size: 13px;
-      align-items: center;
-      color: var(--text-secondary);
-    }
-
-    .tag {
-      padding: 5px 12px;
-      background: rgba(30, 41, 59, 0.75);
-      border: 1px solid var(--border-subtle);
-      border-radius: 999px;
-      cursor: pointer;
-      color: #cbd5e1;
-      transition: all 0.2s ease;
-    }
-
-    .tag:hover {
-      background: rgba(59, 130, 246, 0.18);
-      border-color: rgba(59, 130, 246, 0.45);
-      color: #fff;
-      transform: translateY(-1px);
-    }
-
-    #status-msg {
-      font-size: 13px;
-      color: var(--text-secondary);
-      margin-bottom: 14px;
-      min-height: 20px;
-      display: flex;
-      align-items: center;
       gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 0 4px;
     }
 
-    #status-msg.error { color: var(--danger); }
+    .status-bar.error { color: var(--red); }
 
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent-cyan);
-      animation: pulse 1.2s infinite ease-in-out;
+    .source-badge {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--cyan);
     }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 0.35; transform: scale(0.85); }
-      50% { opacity: 1; transform: scale(1.15); }
-    }
-
-    .stats {
+    .metrics-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 14px;
-      margin-bottom: 22px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
     }
 
-    .stat-card {
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid var(--border-subtle);
-      border-radius: 12px;
+    .metric-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
       padding: 14px 16px;
       transition: transform 0.2s ease, border-color 0.2s ease;
     }
 
-    .stat-card:hover {
+    .metric-card:hover {
       transform: translateY(-2px);
       border-color: rgba(148, 163, 184, 0.35);
     }
 
-    .stat-label {
-      font-size: 12px;
-      color: var(--text-secondary);
-      letter-spacing: 0.2px;
-    }
-
-    .stat-val {
-      font-size: 22px;
+    .metric-lbl { font-size: 12px; color: var(--muted); }
+    .metric-val {
+      font-size: 21px;
       font-weight: 700;
       margin-top: 6px;
       font-variant-numeric: tabular-nums;
     }
 
-    .chart-wrap {
-      background: rgba(15, 23, 42, 0.5);
-      border: 1px solid var(--border-subtle);
-      border-radius: 14px;
-      padding: 16px 12px 8px;
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
     }
 
-    #chart { width: 100%; height: 480px; }
+    @media (max-width: 1100px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    #chart-line, #chart-dist {
+      width: 100%;
+      height: 440px;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
+  <div class="bento-layout">
+    <!-- 左侧边栏 -->
+    <aside class="card sidebar">
       <div class="brand">
         <div class="brand-icon">PE</div>
         <div>
-          <h2>A股 市盈率 (PE-TTM) 智能估值工作台</h2>
-          <div class="brand-sub">基于正态分布（均值 ± 1倍标准差）量化评估个股历史估值水位</div>
+          <div class="brand-title">估值投研工作台</div>
+          <div class="brand-sub">正态分布 · 均值 ± 1σ</div>
         </div>
       </div>
-      <span class="badge">量化估值 · 实时数据</span>
-    </div>
 
-    <div class="search-bar">
-      <div class="input-wrap">
-        <input id="query" type="text" placeholder="输入股票代码或名称，如：600036、招商银行、紫金矿业" value="招商银行" />
+      <div>
+        <div class="section-title">快捷自选标的</div>
+        <div class="watchlist" id="watchlist">
+          <div class="watch-item active" data-q="招商银行" onclick="quickSearch('招商银行')">
+            <span class="watch-name">招商银行</span>
+            <span class="watch-code">600036</span>
+          </div>
+          <div class="watch-item" data-q="紫金矿业" onclick="quickSearch('紫金矿业')">
+            <span class="watch-name">紫金矿业</span>
+            <span class="watch-code">601899</span>
+          </div>
+          <div class="watch-item" data-q="贵州茅台" onclick="quickSearch('贵州茅台')">
+            <span class="watch-name">贵州茅台</span>
+            <span class="watch-code">600519</span>
+          </div>
+          <div class="watch-item" data-q="宁德时代" onclick="quickSearch('宁德时代')">
+            <span class="watch-name">宁德时代</span>
+            <span class="watch-code">300750</span>
+          </div>
+          <div class="watch-item" data-q="中国平安" onclick="quickSearch('中国平安')">
+            <span class="watch-name">中国平安</span>
+            <span class="watch-code">601318</span>
+          </div>
+        </div>
       </div>
-      <select id="years">
-        <option value="5">近 5 年</option>
-        <option value="8" selected>近 8 年</option>
-        <option value="10">近 10 年</option>
-        <option value="0">全部历史</option>
-      </select>
-      <button id="search-btn" class="primary" onclick="runQuery()">查询分析</button>
-    </div>
 
-    <div class="quick-tags">
-      <span>快捷标的：</span>
-      <span class="tag" onclick="quickSearch('紫金矿业')">紫金矿业 · 601899</span>
-      <span class="tag" onclick="quickSearch('招商银行')">招商银行 · 600036</span>
-      <span class="tag" onclick="quickSearch('贵州茅台')">贵州茅台 · 600519</span>
-      <span class="tag" onclick="quickSearch('宁德时代')">宁德时代 · 300750</span>
-      <span class="tag" onclick="quickSearch('中国平安')">中国平安 · 601318</span>
-    </div>
+      <div class="gauge-box" id="gauge-box" style="display:none;">
+        <div class="section-title">当前估值水位</div>
+        <div style="font-size:13px; font-weight:600;" id="gauge-text">-</div>
+        <div class="gauge-bar">
+          <div class="gauge-pin" id="gauge-pin" style="left:50%;"></div>
+        </div>
+        <div class="gauge-labels">
+          <span id="g-low">低估</span>
+          <span id="g-mean">均值</span>
+          <span id="g-high">高估</span>
+        </div>
+      </div>
+    </aside>
 
-    <div id="status-msg"></div>
+    <!-- 右侧主内容 -->
+    <main class="main-col">
+      <div class="card search-card">
+        <input id="query" type="text" placeholder="输入 A 股代码或名称，如：600036、招商银行、紫金矿业" value="招商银行" />
+        <select id="years">
+          <option value="5">近 5 年</option>
+          <option value="8" selected>近 8 年</option>
+          <option value="10">近 10 年</option>
+          <option value="0">全部历史</option>
+        </select>
+        <button id="search-btn" class="primary" onclick="runQuery()">查询分析</button>
+      </div>
 
-    <div class="stats" id="stats-panel" style="display:none;">
-      <div class="stat-card">
-        <div class="stat-label" id="lbl-cur">当前 PE-TTM</div>
-        <div class="stat-val" id="val-cur">-</div>
+      <div class="status-bar" id="status-bar">
+        <span id="status-msg">准备就绪</span>
+        <span class="source-badge" id="source-badge" style="display:none;"></span>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">历史分位点</div>
-        <div class="stat-val" id="val-pct">-</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label" style="color:#fda4af;">高估线 (均值+标准差)</div>
-        <div class="stat-val" style="color:#f43f5e;" id="val-upper">-</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label" style="color:#93c5fd;">均值线 (Mean)</div>
-        <div class="stat-val" style="color:#3b82f6;" id="val-mean">-</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label" style="color:#6ee7b7;">低估线 (均值-标准差)</div>
-        <div class="stat-val" style="color:#10b981;" id="val-lower">-</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">当前所处区间</div>
-        <div class="stat-val" style="font-size:14px; line-height:1.45;" id="val-zone">-</div>
-      </div>
-    </div>
 
-    <div class="chart-wrap">
-      <div id="chart"></div>
-    </div>
+      <div class="metrics-grid" id="metrics-grid" style="display:none;">
+        <div class="metric-card">
+          <div class="metric-lbl" id="lbl-cur">当前 PE-TTM</div>
+          <div class="metric-val" id="val-cur">-</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-lbl">历史分位点</div>
+          <div class="metric-val" id="val-pct">-</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-lbl" style="color:#fda4af;">高估线 (均值+1σ)</div>
+          <div class="metric-val" style="color:var(--red);" id="val-upper">-</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-lbl" style="color:#93c5fd;">均值线 (Mean)</div>
+          <div class="metric-val" style="color:var(--blue);" id="val-mean">-</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-lbl" style="color:#6ee7b7;">低估线 (均值-1σ)</div>
+          <div class="metric-val" style="color:var(--green);" id="val-lower">-</div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card"><div id="chart-line"></div></div>
+        <div class="card"><div id="chart-dist"></div></div>
+      </div>
+    </main>
   </div>
 
   <script>
-    const chart = echarts.init(document.getElementById('chart'));
-    window.addEventListener('resize', () => chart.resize());
+    const chartLine = echarts.init(document.getElementById('chart-line'));
+    const chartDist = echarts.init(document.getElementById('chart-dist'));
+    window.addEventListener('resize', () => {
+      chartLine.resize();
+      chartDist.resize();
+    });
 
     document.getElementById('query').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') runQuery();
@@ -341,24 +405,64 @@
 
     function quickSearch(q) {
       document.getElementById('query').value = q;
+      document.querySelectorAll('.watch-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.q === q);
+      });
       runQuery();
+    }
+
+    function buildHistogram(values, currentPe, binsCount = 10) {
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const step = (max - min) / binsCount || 1;
+      const counts = new Array(binsCount).fill(0);
+      const labels = [];
+
+      for (let i = 0; i < binsCount; i++) {
+        const start = min + i * step;
+        const end = start + step;
+        labels.push(`${start.toFixed(1)}-${end.toFixed(1)}`);
+      }
+
+      values.forEach(v => {
+        let idx = Math.floor((v - min) / step);
+        if (idx >= binsCount) idx = binsCount - 1;
+        if (idx < 0) idx = 0;
+        counts[idx]++;
+      });
+
+      let curIdx = Math.floor((currentPe - min) / step);
+      if (curIdx >= binsCount) curIdx = binsCount - 1;
+      if (curIdx < 0) curIdx = 0;
+
+      const barData = counts.map((c, i) => ({
+        value: c,
+        itemStyle: {
+          color: i === curIdx ? '#38bdf8' : 'rgba(59, 130, 246, 0.45)',
+          borderRadius: [6, 6, 0, 0]
+        }
+      }));
+
+      return { labels, barData };
     }
 
     async function runQuery() {
       const q = document.getElementById('query').value.trim();
       const years = document.getElementById('years').value;
       const btn = document.getElementById('search-btn');
-      const status = document.getElementById('status-msg');
+      const statusBar = document.getElementById('status-bar');
+      const statusMsg = document.getElementById('status-msg');
+      const sourceBadge = document.getElementById('source-badge');
 
       if (!q) {
-        status.className = 'error';
-        status.textContent = '请输入股票代码或名称';
+        statusBar.className = 'status-bar error';
+        statusMsg.textContent = '请输入股票代码或名称';
         return;
       }
 
       btn.disabled = true;
-      status.className = '';
-      status.innerHTML = `<span class="pulse-dot"></span><span>正在拉取「${q}」的历史市盈率数据...</span>`;
+      statusBar.className = 'status-bar';
+      statusMsg.textContent = `正在拉取「${q}」的历史市盈率数据...`;
 
       try {
         const resp = await fetch(`/api/pe?q=${encodeURIComponent(q)}&years=${years}`);
@@ -367,53 +471,64 @@
           throw new Error(data.error || '查询失败');
         }
 
-        document.getElementById('stats-panel').style.display = 'grid';
+        document.getElementById('metrics-grid').style.display = 'grid';
+        document.getElementById('gauge-box').style.display = 'block';
+
         document.getElementById('lbl-cur').textContent = `当前 PE-TTM (${data.current_date})`;
         document.getElementById('val-cur').textContent = data.current_pe.toFixed(2);
         document.getElementById('val-pct').textContent = `${data.percentile.toFixed(1)}%`;
         document.getElementById('val-upper').textContent = data.upper.toFixed(2);
         document.getElementById('val-mean').textContent = data.mean.toFixed(2);
         document.getElementById('val-lower').textContent = data.lower.toFixed(2);
-        document.getElementById('val-zone').textContent = data.zone;
 
-        status.textContent = `${data.name} (${data.symbol}) · 数据区间：${data.start_date} 至 ${data.current_date}（共 ${data.count} 个采样点）`;
+        document.getElementById('gauge-text').textContent = data.zone;
+        document.getElementById('gauge-pin').style.left = `${Math.min(98, Math.max(2, data.percentile))}%`;
+        document.getElementById('g-low').textContent = `低估 ${data.lower.toFixed(1)}`;
+        document.getElementById('g-mean').textContent = `均值 ${data.mean.toFixed(1)}`;
+        document.getElementById('g-high').textContent = `高估 ${data.upper.toFixed(1)}`;
 
-        chart.setOption({
+        statusMsg.textContent = `${data.name} (${data.symbol}) · ${data.start_date} 至 ${data.current_date}（共 ${data.count} 个采样点）`;
+        if (data.source) {
+          sourceBadge.style.display = 'inline-block';
+          sourceBadge.textContent = `数据源：${data.source}`;
+        }
+
+        const maxVal = Math.max(...data.values, data.upper) * 1.1;
+        const minVal = Math.min(...data.values, data.lower) * 0.9;
+
+        chartLine.setOption({
           backgroundColor: 'transparent',
-          animationDuration: 900,
-          animationEasing: 'cubicOut',
+          animationDuration: 800,
           title: {
-            text: `${data.name} (${data.symbol}) 市盈率 (PE-TTM) 趋势图`,
-            left: 'center',
-            textStyle: { color: '#f8fafc', fontSize: 16, fontWeight: 600 }
+            text: `${data.name} (${data.symbol}) PE-TTM 历史趋势`,
+            left: 'left',
+            textStyle: { color: '#f8fafc', fontSize: 15, fontWeight: 600 }
           },
           tooltip: {
             trigger: 'axis',
-            backgroundColor: 'rgba(15, 23, 42, 0.92)',
+            backgroundColor: 'rgba(15, 23, 42, 0.94)',
             borderColor: 'rgba(148, 163, 184, 0.25)',
             textStyle: { color: '#f8fafc' }
           },
-          grid: { left: '4%', right: '8%', top: '14%', bottom: '14%', containLabel: true },
+          grid: { left: '4%', right: '9%', top: '14%', bottom: '14%', containLabel: true },
           xAxis: {
             type: 'category',
             data: data.dates,
-            axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.25)' } },
-            axisLabel: { color: '#94a3b8' }
+            axisLabel: { color: '#94a3b8' },
+            axisLine: { lineStyle: { color: 'rgba(148,163,184,0.2)' } }
           },
           yAxis: {
             type: 'value',
-            name: 'PE-TTM',
-            nameTextStyle: { color: '#94a3b8' },
             scale: true,
-            splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.1)' } },
-            axisLabel: { color: '#94a3b8' }
+            axisLabel: { color: '#94a3b8' },
+            splitLine: { lineStyle: { color: 'rgba(148,163,184,0.08)' } }
           },
           dataZoom: [
             { type: 'inside' },
             {
               type: 'slider',
-              borderColor: 'rgba(148, 163, 184, 0.2)',
-              fillerColor: 'rgba(59, 130, 246, 0.2)',
+              borderColor: 'rgba(148,163,184,0.2)',
+              fillerColor: 'rgba(59,130,246,0.2)',
               textStyle: { color: '#94a3b8' }
             }
           ],
@@ -426,24 +541,65 @@
             lineStyle: { width: 2.5, color: '#38bdf8' },
             areaStyle: {
               color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: 'rgba(56, 189, 248, 0.28)' },
+                { offset: 0, color: 'rgba(56, 189, 248, 0.25)' },
                 { offset: 1, color: 'rgba(56, 189, 248, 0.01)' }
               ])
             },
+            markArea: {
+              silent: true,
+              data: [
+                [{ yAxis: data.upper, itemStyle: { color: 'rgba(244, 63, 94, 0.08)' } }, { yAxis: maxVal }],
+                [{ yAxis: minVal, itemStyle: { color: 'rgba(16, 185, 129, 0.08)' } }, { yAxis: data.lower }]
+              ]
+            },
             markLine: {
               symbol: 'none',
-              label: { position: 'end', formatter: '{b}: {c}', color: '#e2e8f0' },
+              label: { position: 'end', formatter: '{b}: {c}', color: '#e2e8f0', fontSize: 11 },
               data: [
-                { name: '高估线', yAxis: data.upper, lineStyle: { color: '#f43f5e', type: 'dashed', width: 2 } },
-                { name: '均值', yAxis: data.mean, lineStyle: { color: '#3b82f6', type: 'solid', width: 2 } },
-                { name: '低估线', yAxis: data.lower, lineStyle: { color: '#10b981', type: 'dashed', width: 2 } }
+                { name: '高估', yAxis: data.upper, lineStyle: { color: '#f43f5e', type: 'dashed', width: 1.8 } },
+                { name: '均值', yAxis: data.mean, lineStyle: { color: '#3b82f6', type: 'solid', width: 1.8 } },
+                { name: '低估', yAxis: data.lower, lineStyle: { color: '#10b981', type: 'dashed', width: 1.8 } }
               ]
             }
           }]
         }, true);
+
+        const hist = buildHistogram(data.values, data.current_pe, 10);
+        chartDist.setOption({
+          backgroundColor: 'transparent',
+          animationDuration: 800,
+          title: {
+            text: 'PE 正态分布频次（高亮为当前区间）',
+            left: 'left',
+            textStyle: { color: '#f8fafc', fontSize: 14, fontWeight: 600 }
+          },
+          tooltip: {
+            trigger: 'axis',
+            backgroundColor: 'rgba(15, 23, 42, 0.94)',
+            borderColor: 'rgba(148, 163, 184, 0.25)',
+            textStyle: { color: '#f8fafc' }
+          },
+          grid: { left: '6%', right: '4%', top: '16%', bottom: '14%', containLabel: true },
+          xAxis: {
+            type: 'category',
+            data: hist.labels,
+            axisLabel: { color: '#94a3b8', rotate: 30, fontSize: 10 },
+            axisLine: { lineStyle: { color: 'rgba(148,163,184,0.2)' } }
+          },
+          yAxis: {
+            type: 'value',
+            axisLabel: { color: '#94a3b8' },
+            splitLine: { lineStyle: { color: 'rgba(148,163,184,0.08)' } }
+          },
+          series: [{
+            name: '出现频次',
+            type: 'bar',
+            data: hist.barData
+          }]
+        }, true);
       } catch (err) {
-        status.className = 'error';
-        status.textContent = `查询出错：${err.message}`;
+        statusBar.className = 'status-bar error';
+        statusMsg.textContent = `查询出错：${err.message}`;
       } finally {
         btn.disabled = false;
       }
