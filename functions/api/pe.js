@@ -45,9 +45,13 @@ async function fetchBaiduPE(symbol) {
     client: "app",
     query: "市盈率(TTM)",
     code: symbol,
-    word: symbol,
-    resource_id: "5429",
-    ma_ver: "4",
+    word: "",
+    resource_id: "51171",
+    market: "ab",
+    tag: "市盈率(TTM)",
+    chart_select: "全部",
+    industry_select: "",
+    skip_industry: "1",
     finClientType: "pc",
   });
   const url = `https://gushitong.baidu.com/opendata?${params.toString()}`;
