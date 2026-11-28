@@ -3,69 +3,170 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>A股 市盈率(PE-TTM) 正态分布估值工作台</title>
+  <title>A股 市盈率(PE-TTM) 智能估值工作台</title>
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
   <style>
+    :root {
+      --bg-base: #060b16;
+      --bg-card: rgba(15, 23, 42, 0.72);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --accent-blue: #3b82f6;
+      --accent-cyan: #06b6d4;
+      --danger: #f43f5e;
+      --success: #10b981;
+      --warning: #f59e0b;
+    }
+
     * { box-sizing: border-box; }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
       margin: 0;
-      padding: 24px;
-      background: #f1f5f9;
-      color: #0f172a;
+      padding: 28px 20px 48px;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(59, 130, 246, 0.14), transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(6, 182, 212, 0.10), transparent 35%),
+        var(--bg-base);
+      color: var(--text-primary);
+      overflow-x: hidden;
     }
+
     .container {
-      max-width: 1140px;
+      max-width: 1180px;
       margin: 0 auto;
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 24px 28px;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      background: var(--bg-card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      animation: fadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1);
     }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
     .header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-end;
+      align-items: center;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 18px;
+      gap: 14px;
+      margin-bottom: 22px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-subtle);
     }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.35);
+    }
+
+    .brand h2 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .brand-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      color: #93c5fd;
+    }
+
     .search-bar {
       display: flex;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
       align-items: center;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
-    input[type="text"] {
+
+    .input-wrap {
       flex: 1;
-      min-width: 240px;
-      padding: 10px 14px;
+      min-width: 250px;
+      position: relative;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 16px;
       font-size: 15px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
+      color: var(--text-primary);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
       outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
-    input[type="text"]:focus { border-color: #2563eb; }
+
+    input[type="text"]:focus {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    }
+
     select {
-      padding: 10px 12px;
+      padding: 12px 14px;
       font-size: 14px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #fff;
+      color: var(--text-primary);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      outline: none;
+      cursor: pointer;
     }
+
     button.primary {
-      padding: 10px 20px;
+      padding: 12px 24px;
       font-size: 15px;
       font-weight: 600;
       color: #fff;
-      background: #2563eb;
+      background: linear-gradient(135deg, #2563eb, #0284c7);
       border: none;
-      border-radius: 8px;
+      border-radius: 10px;
       cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
     }
-    button.primary:hover { background: #1d4ed8; }
-    button.primary:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    button.primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
+    }
+
+    button.primary:active:not(:disabled) { transform: translateY(0); }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
     .quick-tags {
       display: flex;
       gap: 8px;
@@ -73,52 +174,111 @@
       margin-bottom: 20px;
       font-size: 13px;
       align-items: center;
-      color: #64748b;
+      color: var(--text-secondary);
     }
+
     .tag {
-      padding: 4px 10px;
-      background: #f1f5f9;
-      border: 1px solid #e2e8f0;
+      padding: 5px 12px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--border-subtle);
       border-radius: 999px;
       cursor: pointer;
-      color: #334155;
+      color: #cbd5e1;
+      transition: all 0.2s ease;
     }
-    .tag:hover { background: #e2e8f0; }
+
+    .tag:hover {
+      background: rgba(59, 130, 246, 0.18);
+      border-color: rgba(59, 130, 246, 0.45);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+
+    #status-msg {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+      min-height: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #status-msg.error { color: var(--danger); }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.35; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
     .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 12px;
-      margin-bottom: 18px;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
     }
+
     .stat-card {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px 16px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
     }
-    .stat-label { font-size: 12px; color: #64748b; }
-    .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
-    #status-msg {
-      font-size: 14px;
-      color: #64748b;
-      margin-bottom: 12px;
-      min-height: 20px;
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(148, 163, 184, 0.35);
     }
-    #status-msg.error { color: #dc2626; }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      letter-spacing: 0.2px;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 700;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-wrap {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 16px 12px 8px;
+    }
+
     #chart { width: 100%; height: 480px; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
-      <div>
-        <h2 style="margin:0 0 4px;">A股 市盈率 (PE-TTM) 正态分布估值工作台</h2>
-        <div style="font-size:13px; color:#64748b;">输入任意 A 股公司代码或名称，自动绘制历史 PE-TTM 趋势图与「均值 ± 1倍标准差」参考线</div>
+      <div class="brand">
+        <div class="brand-icon">PE</div>
+        <div>
+          <h2>A股 市盈率 (PE-TTM) 智能估值工作台</h2>
+          <div class="brand-sub">基于正态分布（均值 ± 1倍标准差）量化评估个股历史估值水位</div>
+        </div>
       </div>
+      <span class="badge">量化估值 · 实时数据</span>
     </div>
 
     <div class="search-bar">
-      <input id="query" type="text" placeholder="输入股票代码或名称，如：600036、招商银行、紫金矿业" value="招商银行" />
+      <div class="input-wrap">
+        <input id="query" type="text" placeholder="输入股票代码或名称，如：600036、招商银行、紫金矿业" value="招商银行" />
+      </div>
       <select id="years">
         <option value="5">近 5 年</option>
         <option value="8" selected>近 8 年</option>
@@ -129,12 +289,12 @@
     </div>
 
     <div class="quick-tags">
-      <span>快捷示例：</span>
-      <span class="tag" onclick="quickSearch('紫金矿业')">紫金矿业 (601899)</span>
-      <span class="tag" onclick="quickSearch('招商银行')">招商银行 (600036)</span>
-      <span class="tag" onclick="quickSearch('贵州茅台')">贵州茅台 (600519)</span>
-      <span class="tag" onclick="quickSearch('宁德时代')">宁德时代 (300750)</span>
-      <span class="tag" onclick="quickSearch('中国平安')">中国平安 (601318)</span>
+      <span>快捷标的：</span>
+      <span class="tag" onclick="quickSearch('紫金矿业')">紫金矿业 · 601899</span>
+      <span class="tag" onclick="quickSearch('招商银行')">招商银行 · 600036</span>
+      <span class="tag" onclick="quickSearch('贵州茅台')">贵州茅台 · 600519</span>
+      <span class="tag" onclick="quickSearch('宁德时代')">宁德时代 · 300750</span>
+      <span class="tag" onclick="quickSearch('中国平安')">中国平安 · 601318</span>
     </div>
 
     <div id="status-msg"></div>
@@ -149,24 +309,26 @@
         <div class="stat-val" id="val-pct">-</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label" style="color:#dc2626;">高估线 (均值+标准差)</div>
-        <div class="stat-val" style="color:#dc2626;" id="val-upper">-</div>
+        <div class="stat-label" style="color:#fda4af;">高估线 (均值+标准差)</div>
+        <div class="stat-val" style="color:#f43f5e;" id="val-upper">-</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label" style="color:#2563eb;">均值线</div>
-        <div class="stat-val" style="color:#2563eb;" id="val-mean">-</div>
+        <div class="stat-label" style="color:#93c5fd;">均值线 (Mean)</div>
+        <div class="stat-val" style="color:#3b82f6;" id="val-mean">-</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label" style="color:#16a34a;">低估线 (均值-标准差)</div>
-        <div class="stat-val" style="color:#16a34a;" id="val-lower">-</div>
+        <div class="stat-label" style="color:#6ee7b7;">低估线 (均值-标准差)</div>
+        <div class="stat-val" style="color:#10b981;" id="val-lower">-</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">当前所处区间</div>
-        <div class="stat-val" style="font-size:15px; line-height:1.4;" id="val-zone">-</div>
+        <div class="stat-val" style="font-size:14px; line-height:1.45;" id="val-zone">-</div>
       </div>
     </div>
 
-    <div id="chart"></div>
+    <div class="chart-wrap">
+      <div id="chart"></div>
+    </div>
   </div>
 
   <script>
@@ -196,7 +358,7 @@
 
       btn.disabled = true;
       status.className = '';
-      status.textContent = `正在查询「${q}」的历史市盈率数据，请稍候...`;
+      status.innerHTML = `<span class="pulse-dot"></span><span>正在拉取「${q}」的历史市盈率数据...</span>`;
 
       try {
         const resp = await fetch(`/api/pe?q=${encodeURIComponent(q)}&years=${years}`);
@@ -217,29 +379,64 @@
         status.textContent = `${data.name} (${data.symbol}) · 数据区间：${data.start_date} 至 ${data.current_date}（共 ${data.count} 个采样点）`;
 
         chart.setOption({
+          backgroundColor: 'transparent',
+          animationDuration: 900,
+          animationEasing: 'cubicOut',
           title: {
             text: `${data.name} (${data.symbol}) 市盈率 (PE-TTM) 趋势图`,
             left: 'center',
-            textStyle: { fontSize: 16 }
+            textStyle: { color: '#f8fafc', fontSize: 16, fontWeight: 600 }
           },
-          tooltip: { trigger: 'axis' },
-          grid: { left: '5%', right: '8%', top: '12%', bottom: '12%', containLabel: true },
-          xAxis: { type: 'category', data: data.dates },
-          yAxis: { type: 'value', name: 'PE-TTM', scale: true },
-          dataZoom: [{ type: 'inside' }, { type: 'slider' }],
+          tooltip: {
+            trigger: 'axis',
+            backgroundColor: 'rgba(15, 23, 42, 0.92)',
+            borderColor: 'rgba(148, 163, 184, 0.25)',
+            textStyle: { color: '#f8fafc' }
+          },
+          grid: { left: '4%', right: '8%', top: '14%', bottom: '14%', containLabel: true },
+          xAxis: {
+            type: 'category',
+            data: data.dates,
+            axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.25)' } },
+            axisLabel: { color: '#94a3b8' }
+          },
+          yAxis: {
+            type: 'value',
+            name: 'PE-TTM',
+            nameTextStyle: { color: '#94a3b8' },
+            scale: true,
+            splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.1)' } },
+            axisLabel: { color: '#94a3b8' }
+          },
+          dataZoom: [
+            { type: 'inside' },
+            {
+              type: 'slider',
+              borderColor: 'rgba(148, 163, 184, 0.2)',
+              fillerColor: 'rgba(59, 130, 246, 0.2)',
+              textStyle: { color: '#94a3b8' }
+            }
+          ],
           series: [{
             name: 'PE-TTM',
             type: 'line',
             data: data.values,
             showSymbol: false,
-            lineStyle: { width: 2, color: '#0f172a' },
+            smooth: 0.15,
+            lineStyle: { width: 2.5, color: '#38bdf8' },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: 'rgba(56, 189, 248, 0.28)' },
+                { offset: 1, color: 'rgba(56, 189, 248, 0.01)' }
+              ])
+            },
             markLine: {
               symbol: 'none',
-              label: { position: 'end', formatter: '{b}: {c}' },
+              label: { position: 'end', formatter: '{b}: {c}', color: '#e2e8f0' },
               data: [
-                { name: '高估线', yAxis: data.upper, lineStyle: { color: '#dc2626', type: 'dashed', width: 2 } },
-                { name: '均值', yAxis: data.mean, lineStyle: { color: '#2563eb', type: 'solid', width: 2 } },
-                { name: '低估线', yAxis: data.lower, lineStyle: { color: '#16a34a', type: 'dashed', width: 2 } }
+                { name: '高估线', yAxis: data.upper, lineStyle: { color: '#f43f5e', type: 'dashed', width: 2 } },
+                { name: '均值', yAxis: data.mean, lineStyle: { color: '#3b82f6', type: 'solid', width: 2 } },
+                { name: '低估线', yAxis: data.lower, lineStyle: { color: '#10b981', type: 'dashed', width: 2 } }
               ]
             }
           }]
