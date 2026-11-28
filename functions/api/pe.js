@@ -79,7 +79,55 @@ async function fetchBaiduPE(symbol) {
   if (points.length === 0) {
     throw new Error(`${symbol} 无有效市盈率数据`);
   }
-  return points;
+  return { points, source: "百度股市通" };
+}
+
+async function fetchLeguleguPE(symbol) {
+  const url = `https://legulegu.com/api/s/base-info/${encodeURIComponent(symbol)}`;
+  const resp = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      "Referer": "https://legulegu.com/",
+    },
+  });
+  if (!resp.ok) throw new Error(`Legulegu HTTP ${resp.status}`);
+  const data = await resp.json();
+  const list = data?.data || data;
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error("Legulegu 返回数据为空");
+  }
+
+  const points = list
+    .map((item) => {
+      const rawDate = String(item.date || item.tradeDate || "");
+      const date = rawDate.includes("-")
+        ? rawDate.slice(0, 10)
+        : rawDate.length === 8
+        ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
+        : "";
+      const value = Number(item.peTTM ?? item.pe_ttm ?? item.pe);
+      return { date, value };
+    })
+    .filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Number.isFinite(p.value) && p.value > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (points.length === 0) {
+    throw new Error("Legulegu 无有效市盈率数据");
+  }
+  return { points, source: "乐咕乐股" };
+}
+
+async function fetchPEWithFallback(symbol) {
+  const fetchers = [fetchBaiduPE, fetchLeguleguPE];
+  const errors = [];
+  for (const fn of fetchers) {
+    try {
+      return await fn(symbol);
+    } catch (err) {
+      errors.push(err.message);
+    }
+  }
+  throw new Error(`所有数据源均查询失败 (${errors.join(" | ")})`);
 }
 
 export async function onRequestGet(context) {
@@ -90,7 +138,7 @@ export async function onRequestGet(context) {
     const years = Number.isFinite(yearsParam) ? yearsParam : 8;
 
     const { symbol, name } = await resolveStock(q);
-    let points = await fetchBaiduPE(symbol);
+    let { points, source } = await fetchPEWithFallback(symbol);
 
     if (years > 0) {
       const latest = new Date(points[points.length - 1].date);
@@ -124,6 +172,7 @@ export async function onRequestGet(context) {
     return jsonResponse({
       symbol,
       name,
+      source,
       start_date: startDate,
       current_date: currentDate,
       count: n,
