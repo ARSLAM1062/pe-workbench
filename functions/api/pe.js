@@ -133,7 +133,40 @@ async function fetchLeguleguPE(symbol) {
   return { points, source: "乐咕乐股" };
 }
 
-async function fetchPEWithFallback(symbol) {
+async function fetchDanjuanIndexPE(symbol, name) {
+  const prefix = symbol.startsWith("39") ? "SZ" : "SH";
+  const url = `https://danjuanfunds.com/djapi/index_eva/pe_history/${prefix}${symbol}?day=all`;
+  const resp = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      "Referer": "https://danjuanfunds.com/",
+    },
+  });
+  if (!resp.ok) throw new Error(`蛋卷基金 HTTP ${resp.status}`);
+  const data = await resp.json();
+  const list = data?.data?.index_eva_pe_growths;
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error(`未能获取到指数 ${name}(${symbol}) 的市盈率数据`);
+  }
+
+  const points = list
+    .map((item) => ({
+      date: new Date(Number(item.ts)).toISOString().slice(0, 10),
+      value: Number(item.pe),
+    }))
+    .filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.date) && Number.isFinite(p.value) && p.value > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (points.length === 0) {
+    throw new Error(`指数 ${name}(${symbol}) 无有效市盈率数据`);
+  }
+  return { points, source: "蛋卷基金" };
+}
+
+async function fetchPEWithFallback(symbol, name, isIndex) {
+  if (isIndex) {
+    return await fetchDanjuanIndexPE(symbol, name);
+  }
   const fetchers = [fetchBaiduPE, fetchLeguleguPE];
   const errors = [];
   for (const fn of fetchers) {
@@ -153,8 +186,8 @@ export async function onRequestGet(context) {
     const yearsParam = parseInt(url.searchParams.get("years") || "8", 10);
     const years = Number.isFinite(yearsParam) ? yearsParam : 8;
 
-    const { symbol, name } = await resolveStock(q);
-    let { points, source } = await fetchPEWithFallback(symbol);
+    const { symbol, name, isIndex } = await resolveStock(q);
+    let { points, source } = await fetchPEWithFallback(symbol, name, isIndex);
 
     if (years > 0) {
       const latest = new Date(points[points.length - 1].date);
