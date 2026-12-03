@@ -54,11 +54,44 @@ function calcMetrics(navs, dates) {
   };
 }
 
+async function fetchTencentHFQ(symbol) {
+  const url = `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${symbol},day,2019-01-01,2050-01-01,2000,hfq`;
+  const resp = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    },
+  });
+  if (!resp.ok) throw new Error(`Tencent HTTP ${resp.status}`);
+  const data = await resp.json();
+  const node = data?.data?.[symbol];
+  const klines = node?.hfqday || node?.day;
+  if (!Array.isArray(klines) || klines.length === 0) {
+    throw new Error(`未能获取到 ${symbol} 的腾讯后复权日线数据`);
+  }
+  const map = new Map();
+  for (const row of klines) {
+    const date = String(row[0] || "").slice(0, 10);
+    const close = Number(row[2]);
+    if (date && Number.isFinite(close) && close > 0) {
+      map.set(date, close);
+    }
+  }
+  return map;
+}
+
+async function fetchHFQWithFallback(tencentSymbol, emSecid) {
+  try {
+    return await fetchTencentHFQ(tencentSymbol);
+  } catch {
+    return await fetchEastmoneyHFQ(emSecid);
+  }
+}
+
 export async function onRequestGet() {
   try {
     const [map159915, map512890] = await Promise.all([
-      fetchEastmoneyHFQ("0.159915"),
-      fetchEastmoneyHFQ("1.512890"),
+      fetchHFQWithFallback("sz159915", "0.159915"),
+      fetchHFQWithFallback("sh512890", "1.512890"),
     ]);
 
     const dates = [];
