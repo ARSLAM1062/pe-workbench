@@ -1,0 +1,37 @@
+name: ETF Rotation Email Notify
+
+on:
+  schedule:
+    # 每个交易日（周一至周五）北京时间 14:50 运行（UTC 06:50）
+    - cron: "50 6 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      force_notify:
+        description: "即使在中性区也强制发送测试邮件 (true/false)"
+        required: false
+        default: "true"
+
+jobs:
+  check-and-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install nodemailer
+        run: npm install --no-save nodemailer
+
+      - name: Check rotation signal and send email
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          FORCE_NOTIFY: ${{ github.event.inputs.force_notify || 'false' }}
+        run: node scripts/check_rotation.mjs
