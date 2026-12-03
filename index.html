@@ -341,14 +341,76 @@
       .charts-grid { grid-template-columns: 1fr; }
     }
 
-    #chart-line, #chart-dist {
+    #chart-line, #chart-dist, #chart-nav, #chart-qt {
       width: 100%;
       height: 440px;
+    }
+
+    .top-tabs {
+      max-width: 1320px;
+      margin: 0 auto 14px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 9px 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: rgba(148, 163, 184, 0.35); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    }
+    .rot-wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .rot-wrap.active { display: flex; }
+    .pos-panel {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .pos-inputs {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .pos-inputs input[type="number"] {
+      width: 68px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #060b16;
+      color: var(--text);
+      font-size: 13px;
     }
   </style>
 </head>
 <body>
-  <div class="bento-layout">
+  <div class="top-tabs">
+    <button class="tab-btn active" onclick="switchModule('pe', this)">PE-TTM 个股/指数估值</button>
+    <button class="tab-btn" onclick="switchModule('rotation', this)">ETF 棘轮轮动 (159915 vs 512890)</button>
+  </div>
+
+  <div class="bento-layout" id="module-pe">
     <!-- 左侧边栏 -->
     <aside class="card sidebar">
       <div class="brand">
@@ -433,6 +495,56 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <!-- ETF 棘轮轮动模块 -->
+  <div class="rot-wrap" id="module-rotation">
+    <div class="card pos-panel">
+      <div>
+        <div style="font-size:16px; font-weight:700;">159915 (创业板) vs 512890 (红利低波) · 后复权单向棘轮状态机</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:4px;" id="rot-status">点击上方标签自动拉取 2019 年至今 HFQ 后复权数据与回测...</div>
+      </div>
+      <div class="pos-inputs">
+        <span>当前持仓(%): 创业板 <input type="number" id="w-cyb" min="0" max="100" value="0" /></span>
+        <span>红利 <input type="number" id="w-hl" min="0" max="100" value="0" /></span>
+        <button class="primary" style="padding:8px 14px; font-size:12px;" onclick="saveRotPos()">更新仓位</button>
+        <button class="fav-btn" onclick="coldStart()">空仓冷启动 (30%底仓)</button>
+      </div>
+    </div>
+
+    <div class="metrics-grid" id="rot-metrics" style="display:none;">
+      <div class="metric-card">
+        <div class="metric-lbl" id="rot-lbl-r">最新比值 Rt</div>
+        <div class="metric-val" id="rot-val-r">-</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">5年滚动分位 Qt</div>
+        <div class="metric-val" style="color:var(--cyan);" id="rot-val-q">-</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">当前状态与建议</div>
+        <div class="metric-val" style="font-size:14px; line-height:1.4;" id="rot-val-advice">-</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">棘轮策略年化 / 回撤</div>
+        <div class="metric-val" style="font-size:16px; color:var(--green);" id="rot-val-strat">-</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">单持159915 / 512890 年化</div>
+        <div class="metric-val" style="font-size:16px;" id="rot-val-bench">-</div>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="card chart-card">
+        <div class="loading-overlay" id="loading-rot-1"><div class="spinner"></div><span>正在计算后复权回测...</span></div>
+        <div id="chart-nav"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="loading-overlay" id="loading-rot-2"><div class="spinner"></div><span>正在计算滚动分位...</span></div>
+        <div id="chart-qt"></div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -752,6 +864,133 @@
 
     renderWatchlist(initQ);
     runQuery().then(() => preloadWatchlist(initYears, initQ));
+
+    // ================= ETF 棘轮轮动模块 =================
+    let rotData = null;
+    const chartNav = echarts.init(document.getElementById('chart-nav'));
+    const chartQt = echarts.init(document.getElementById('chart-qt'));
+    window.addEventListener('resize', () => { chartNav.resize(); chartQt.resize(); });
+
+    function loadRotPos() {
+      const saved = JSON.parse(localStorage.getItem('rot_pos') || '{"cyb":0,"hl":0}');
+      document.getElementById('w-cyb').value = saved.cyb;
+      document.getElementById('w-hl').value = saved.hl;
+      return saved;
+    }
+
+    function saveRotPos() {
+      const cyb = Math.max(0, Math.min(100, Number(document.getElementById('w-cyb').value) || 0));
+      const hl = Math.max(0, Math.min(100, Number(document.getElementById('w-hl').value) || 0));
+      localStorage.setItem('rot_pos', JSON.stringify({ cyb, hl }));
+      if (rotData) updateRotAdvice(rotData);
+    }
+
+    function coldStart() {
+      document.getElementById('w-cyb').value = 30;
+      document.getElementById('w-hl').value = 0;
+      saveRotPos();
+    }
+
+    function updateRotAdvice(data) {
+      const pos = loadRotPos();
+      const q = data.latest_percentile;
+      let advice = data.market_state;
+
+      if (pos.cyb === 0 && pos.hl === 0 && q > 18 && q <= 35) {
+        advice = `空仓冷启动区 (Qt=${q}%)：建议立即买入 30% 创业板底仓，70% 现金待命`;
+      } else if (q <= 18) {
+        const target = q <= 8 ? 100 : q <= 12 ? 70 : 30;
+        advice = target > pos.cyb
+          ? `触发低估加仓：创业板 ${pos.cyb}% → ${target}%`
+          : `低估区棘轮锁定：维持创业板 ${pos.cyb}% 不动`;
+      } else if (q >= 82) {
+        const target = q >= 92 ? 0 : q >= 88 ? 30 : 70;
+        advice = target < pos.cyb
+          ? `触发高估防御：创业板 ${pos.cyb}% → ${target}%`
+          : `高估区棘轮锁定：维持创业板 ${pos.cyb}% 不动`;
+      } else {
+        advice = `中性滞回带 (${q}%)：锁仓静默，维持现状`;
+      }
+      document.getElementById('rot-val-advice').textContent = advice;
+    }
+
+    async function loadRotation() {
+      if (rotData) return;
+      document.getElementById('loading-rot-1').classList.add('show');
+      document.getElementById('loading-rot-2').classList.add('show');
+      try {
+        const resp = await fetch('/api/rotation');
+        const data = await resp.json();
+        if (!resp.ok || data.error) throw new Error(data.error || '加载失败');
+        rotData = data;
+
+        document.getElementById('rot-metrics').style.display = 'grid';
+        document.getElementById('rot-status').textContent = `数据区间：${data.dates[0]} 至 ${data.latest_date}（共 ${data.dates.length} 个交易日 · 累计调仓 ${data.trade_count} 次）`;
+        document.getElementById('rot-lbl-r').textContent = `最新比值 Rt (${data.latest_date})`;
+        document.getElementById('rot-val-r').textContent = data.latest_ratio;
+        document.getElementById('rot-val-q').textContent = `${data.latest_percentile}%`;
+        document.getElementById('rot-val-strat').textContent = `${data.metrics.ratchet.annualReturn}% / -${data.metrics.ratchet.maxDrawdown}%`;
+        document.getElementById('rot-val-bench').textContent = `${data.metrics.cyb.annualReturn}% / ${data.metrics.hl.annualReturn}%`;
+        updateRotAdvice(data);
+
+        chartNav.setOption({
+          backgroundColor: 'transparent',
+          title: { text: '2019至今 后复权净值回测对比', textStyle: { color: '#f8fafc', fontSize: 15 } },
+          tooltip: { trigger: 'axis', backgroundColor: 'rgba(15,23,42,0.94)', textStyle: { color: '#f8fafc' } },
+          legend: { data: ['三段式棘轮', '永久159915', '永久512890'], textStyle: { color: '#94a3b8' }, top: 26 },
+          grid: { left: '5%', right: '4%', top: '18%', bottom: '12%', containLabel: true },
+          xAxis: { type: 'category', data: data.dates, axisLabel: { color: '#94a3b8' } },
+          yAxis: { type: 'value', scale: true, axisLabel: { color: '#94a3b8' }, splitLine: { lineStyle: { color: 'rgba(148,163,184,0.08)' } } },
+          dataZoom: [{ type: 'inside' }, { type: 'slider', textStyle: { color: '#94a3b8' } }],
+          series: [
+            { name: '三段式棘轮', type: 'line', data: data.nav_ratchet, showSymbol: false, lineStyle: { width: 2.5, color: '#38bdf8' } },
+            { name: '永久159915', type: 'line', data: data.nav_cyb, showSymbol: false, lineStyle: { width: 1.5, color: '#f59e0b', type: 'dashed' } },
+            { name: '永久512890', type: 'line', data: data.nav_hl, showSymbol: false, lineStyle: { width: 1.5, color: '#10b981', type: 'dashed' } }
+          ]
+        });
+
+        chartQt.setOption({
+          backgroundColor: 'transparent',
+          title: { text: '5年滚动分位数 Qt (%) 走势', textStyle: { color: '#f8fafc', fontSize: 14 } },
+          tooltip: { trigger: 'axis', backgroundColor: 'rgba(15,23,42,0.94)', textStyle: { color: '#f8fafc' } },
+          grid: { left: '6%', right: '8%', top: '16%', bottom: '12%', containLabel: true },
+          xAxis: { type: 'category', data: data.dates, axisLabel: { color: '#94a3b8' } },
+          yAxis: { type: 'value', min: 0, max: 100, axisLabel: { color: '#94a3b8' }, splitLine: { lineStyle: { color: 'rgba(148,163,184,0.08)' } } },
+          series: [{
+            name: 'Qt (%)', type: 'line', data: data.percentiles, showSymbol: false, lineStyle: { width: 2, color: '#a78bfa' },
+            markLine: {
+              symbol: 'none',
+              label: { position: 'end', color: '#e2e8f0', fontSize: 10 },
+              data: [
+                { name: '82%止盈', yAxis: 82, lineStyle: { color: '#f43f5e', type: 'dashed' } },
+                { name: '18%试探', yAxis: 18, lineStyle: { color: '#10b981', type: 'dashed' } }
+              ]
+            }
+          }]
+        });
+      } catch (err) {
+        document.getElementById('rot-status').textContent = `加载出错：${err.message}`;
+      } finally {
+        document.getElementById('loading-rot-1').classList.remove('show');
+        document.getElementById('loading-rot-2').classList.remove('show');
+      }
+    }
+
+    function switchModule(mod, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (mod === 'pe') {
+        document.getElementById('module-pe').style.display = 'grid';
+        document.getElementById('module-rotation').classList.remove('active');
+        setTimeout(() => { chartLine.resize(); chartDist.resize(); }, 50);
+      } else {
+        document.getElementById('module-pe').style.display = 'none';
+        document.getElementById('module-rotation').classList.add('active');
+        loadRotPos();
+        loadRotation();
+        setTimeout(() => { chartNav.resize(); chartQt.resize(); }, 50);
+      }
+    }
   </script>
 </body>
 </html>
