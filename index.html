@@ -393,6 +393,40 @@
       flex-wrap: wrap;
       font-size: 13px;
     }
+    .rot-banner {
+      padding: 16px 20px;
+      border-radius: 14px;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      background: rgba(59, 130, 246, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .rot-banner.buy-cyb { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); }
+    .rot-banner.buy-hl { border-color: rgba(244, 63, 94, 0.45); background: rgba(244, 63, 94, 0.12); }
+    .rot-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.18);
+      color: #e2e8f0;
+      letter-spacing: 0.5px;
+    }
+    .dist-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .dist-table th, .dist-table td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .dist-table th { color: var(--muted); font-weight: 500; font-size: 12px; }
+    .dist-table tr:last-child td { border-bottom: none; }
     .pos-inputs input[type="number"] {
       width: 68px;
       padding: 6px 8px;
@@ -517,27 +551,54 @@
       把 <strong>5年滚动分位 (Qt)</strong> 当成温度计（0%~100%）：<strong>低于 18%</strong> 说明创业板很便宜，分批买入创业板；<strong>高于 82%</strong> 说明创业板太贵了，分批换成红利低波；<strong>18%~82% 之间</strong> 躺平不动。直接看下方<strong>「当前状态与建议」</strong>照做即可，每次买卖后记得在右上角更新一下您的持仓比例。
     </div>
 
+    <div class="rot-banner" id="rot-banner" style="display:none;">
+      <div>
+        <div style="font-size:16px; font-weight:700;" id="rot-banner-title">中性区域 · 不产生调仓信号</div>
+        <div style="font-size:13px; color:#cbd5e1; margin-top:4px;" id="rot-banner-sub">-</div>
+      </div>
+      <span class="rot-badge" id="rot-banner-badge">NEUTRAL</span>
+    </div>
+
     <div class="metrics-grid" id="rot-metrics" style="display:none;">
       <div class="metric-card">
         <div class="metric-lbl" id="rot-lbl-r">最新比值 Rt</div>
         <div class="metric-val" id="rot-val-r">-</div>
       </div>
       <div class="metric-card">
-        <div class="metric-lbl">5年滚动分位 Qt</div>
+        <div class="metric-lbl">5年滚动分位 Qt (≤18% / ≥82%)</div>
         <div class="metric-val" style="color:var(--cyan);" id="rot-val-q">-</div>
       </div>
       <div class="metric-card">
-        <div class="metric-lbl">当前状态与建议</div>
-        <div class="metric-val" style="font-size:14px; line-height:1.4;" id="rot-val-advice">-</div>
+        <div class="metric-lbl">目标仓位 (创业板 / 红利)</div>
+        <div class="metric-val" style="font-size:16px; line-height:1.4;" id="rot-val-advice">-</div>
       </div>
       <div class="metric-card">
-        <div class="metric-lbl">棘轮策略年化 / 回撤</div>
+        <div class="metric-lbl">棘轮策略年化 / 最大回撤</div>
         <div class="metric-val" style="font-size:16px; color:var(--green);" id="rot-val-strat">-</div>
       </div>
-      <div class="metric-card">
-        <div class="metric-lbl">单持159915 / 512890 年化</div>
-        <div class="metric-val" style="font-size:16px;" id="rot-val-bench">-</div>
-      </div>
+    </div>
+
+    <div class="card" id="rot-dist-card" style="display:none;">
+      <div style="font-size:14px; font-weight:600; margin-bottom:10px;">距离触发还有多远</div>
+      <table class="dist-table">
+        <thead>
+          <tr><th>触发方向</th><th>触发条件 (Qt)</th><th>当前距离</th><th>目标仓位 (159915 / 512890)</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="color:var(--green); font-weight:600;">创业板便宜（买创业板）</td>
+            <td>Qt ≤ 18%（加仓至 30%→70%→100%）</td>
+            <td id="dist-cyb">-</td>
+            <td>30/70 → 70/30 → 100/0</td>
+          </tr>
+          <tr>
+            <td style="color:var(--red); font-weight:600;">红利便宜（买红利）</td>
+            <td>Qt ≥ 82%（防御至 70%→30%→0%）</td>
+            <td id="dist-hl">-</td>
+            <td>70/30 → 30/70 → 0/100</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
     <div class="charts-grid">
@@ -917,6 +978,29 @@
         advice = `中性滞回带 (${q}%)：锁仓静默，维持现状`;
       }
       document.getElementById('rot-val-advice').textContent = advice;
+
+      const banner = document.getElementById('rot-banner');
+      const bTitle = document.getElementById('rot-banner-title');
+      const bSub = document.getElementById('rot-banner-sub');
+      const bBadge = document.getElementById('rot-banner-badge');
+      banner.className = 'rot-banner';
+      if (q <= 18) {
+        banner.classList.add('buy-cyb');
+        bTitle.textContent = '创业板低估区 · 触发分批买入创业板';
+        bBadge.textContent = 'BUY 159915';
+      } else if (q >= 82) {
+        banner.classList.add('buy-hl');
+        bTitle.textContent = '创业板高估区 · 触发分批切换红利';
+        bBadge.textContent = 'BUY 512890';
+      } else {
+        bTitle.textContent = '中性区域 · 不产生调仓信号';
+        bBadge.textContent = 'NEUTRAL';
+      }
+      const dCyb = (q - 18).toFixed(1);
+      const dHl = (82 - q).toFixed(1);
+      bSub.textContent = `当前 5 年分位 ${q}% · 距成长便宜(18%) ${dCyb > 0 ? dCyb + 'pp' : '已触发'}，距红利便宜(82%) ${dHl > 0 ? dHl + 'pp' : '已触发'}`;
+      document.getElementById('dist-cyb').textContent = dCyb > 0 ? `还差 ${dCyb} 个百分点` : '已进入触发区';
+      document.getElementById('dist-hl').textContent = dHl > 0 ? `还差 ${dHl} 个百分点` : '已进入触发区';
     }
 
     async function loadRotation() {
@@ -929,13 +1013,14 @@
         if (!resp.ok || data.error) throw new Error(data.error || '加载失败');
         rotData = data;
 
+        document.getElementById('rot-banner').style.display = 'flex';
         document.getElementById('rot-metrics').style.display = 'grid';
+        document.getElementById('rot-dist-card').style.display = 'block';
         document.getElementById('rot-status').textContent = `数据区间：${data.dates[0]} 至 ${data.latest_date}（共 ${data.dates.length} 个交易日 · 累计调仓 ${data.trade_count} 次）`;
         document.getElementById('rot-lbl-r').textContent = `最新比值 Rt (${data.latest_date})`;
         document.getElementById('rot-val-r').textContent = data.latest_ratio;
         document.getElementById('rot-val-q').textContent = `${data.latest_percentile}%`;
         document.getElementById('rot-val-strat').textContent = `${data.metrics.ratchet.annualReturn}% / -${data.metrics.ratchet.maxDrawdown}%`;
-        document.getElementById('rot-val-bench').textContent = `${data.metrics.cyb.annualReturn}% / ${data.metrics.hl.annualReturn}%`;
         updateRotAdvice(data);
 
         chartNav.setOption({
