@@ -501,8 +501,8 @@
   <div class="rot-wrap" id="module-rotation">
     <div class="card pos-panel">
       <div>
-        <div style="font-size:16px; font-weight:700;">159915 (创业板) vs 512890 (红利低波) · 后复权单向棘轮状态机</div>
-        <div style="font-size:12px; color:var(--muted); margin-top:4px;" id="rot-status">点击上方标签自动拉取 2019 年至今 HFQ 后复权数据与回测...</div>
+        <div style="font-size:16px; font-weight:700;">159915 (创业板) vs 512890 (红利低波) · 智能轮动助手</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:4px;" id="rot-status">点击上方标签自动拉取 2019 年至今数据与回测...</div>
       </div>
       <div class="pos-inputs">
         <span>当前持仓(%): 创业板 <input type="number" id="w-cyb" min="0" max="100" value="0" /></span>
@@ -510,6 +510,11 @@
         <button class="primary" style="padding:8px 14px; font-size:12px;" onclick="saveRotPos()">更新仓位</button>
         <button class="fav-btn" onclick="coldStart()">空仓冷启动 (30%底仓)</button>
       </div>
+    </div>
+
+    <div class="card" style="padding:14px 18px; background:rgba(59,130,246,0.08); border-color:rgba(59,130,246,0.28); font-size:13px; line-height:1.65; color:#cbd5e1;">
+      <strong style="color:#93c5fd;">💡 一句话看懂怎么用：</strong>
+      把 <strong>5年滚动分位 (Qt)</strong> 当成温度计（0%~100%）：<strong>低于 18%</strong> 说明创业板很便宜，分批买入创业板；<strong>高于 82%</strong> 说明创业板太贵了，分批换成红利低波；<strong>18%~82% 之间</strong> 躺平不动。直接看下方<strong>「当前状态与建议」</strong>照做即可，每次买卖后记得在右上角更新一下您的持仓比例。
     </div>
 
     <div class="metrics-grid" id="rot-metrics" style="display:none;">
