@@ -79,12 +79,44 @@ async function fetchTencentHFQ(symbol) {
   return map;
 }
 
-async function fetchHFQWithFallback(tencentSymbol, emSecid) {
-  try {
-    return await fetchTencentHFQ(tencentSymbol);
-  } catch {
-    return await fetchEastmoneyHFQ(emSecid);
+async function fetchSinaKLine(symbol) {
+  const url = `https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol=${symbol}&scale=240&ma=no&datalen=1500`;
+  const resp = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      "Referer": "https://finance.sina.com.cn/",
+    },
+  });
+  if (!resp.ok) throw new Error(`Sina HTTP ${resp.status}`);
+  const list = await resp.json();
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error(`Sina 无 ${symbol} 数据`);
   }
+  const map = new Map();
+  for (const row of list) {
+    const date = String(row.day || "").slice(0, 10);
+    const close = Number(row.close);
+    if (date && Number.isFinite(close) && close > 0) {
+      map.set(date, close);
+    }
+  }
+  return map;
+}
+
+async function fetchHFQWithFallback(tencentSymbol, emSecid) {
+  const errors = [];
+  for (const [name, fn] of [
+    ["Tencent", () => fetchTencentHFQ(tencentSymbol)],
+    ["Sina", () => fetchSinaKLine(tencentSymbol)],
+    ["Eastmoney", () => fetchEastmoneyHFQ(emSecid)],
+  ]) {
+    try {
+      return await fn();
+    } catch (err) {
+      errors.push(`${name}: ${err.message}`);
+    }
+  }
+  throw new Error(errors.join(" | "));
 }
 
 export async function onRequestGet() {
