@@ -26,6 +26,7 @@
       --r: 10px;
       --r-lg: 14px;
       --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --serif: Georgia, "Songti SC", "STSong", "Noto Serif SC", serif;
       --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
       --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     }
@@ -317,7 +318,28 @@
       border-bottom: 1px solid var(--line-2);
     }
     .kpi-cell:last-child { border-right: none; }
-    .kpi-lbl { font-size: 12px; color: var(--muted); }
+    .kpi-lbl { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .editorial-title {
+      font-family: var(--serif);
+      font-size: 26px;
+      font-weight: 400;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+      margin: 0 0 6px;
+    }
+    .editorial-title em {
+      font-style: normal;
+      color: var(--muted);
+    }
+    .kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--pill);
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
     .kpi-val {
       font-size: 20px;
       font-weight: 600;
@@ -423,6 +445,10 @@
       </aside>
 
       <main class="main-col">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px;">
+          <h1 class="editorial-title" id="pe-hero-title">招商银行 <em>600036 · 估值水位</em></h1>
+          <span class="kbd">按 / 快速搜索</span>
+        </div>
         <div class="search-bar">
           <input id="query" type="text" placeholder="输入 A 股代码或名称，如：600036、招商银行、沪深300" value="招商银行" />
           <select id="years">
@@ -628,6 +654,13 @@
       runQuery();
     }
 
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        document.getElementById('query').focus();
+        document.getElementById('query').select();
+      }
+    });
     document.getElementById('query').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') runQuery();
     });
@@ -660,7 +693,7 @@
         backgroundColor: 'transparent',
         title: { text: `${data.name} (${data.symbol}) PE-TTM 历史趋势`, textStyle: { color: c.fg, fontSize: 14, fontWeight: 600 } },
         tooltip: { trigger: 'axis' },
-        grid: { left: '4%', right: '9%', top: '14%', bottom: '14%', containLabel: true },
+        grid: { left: '4%', right: '11%', top: '14%', bottom: '14%', containLabel: true },
         xAxis: { type: 'category', data: data.dates, axisLabel: { color: c.muted }, axisLine: { lineStyle: { color: c.line } } },
         yAxis: { type: 'value', scale: true, axisLabel: { color: c.muted }, splitLine: { lineStyle: { color: c.split } } },
         dataZoom: [{ type: 'inside' }, { type: 'slider' }],
@@ -723,6 +756,7 @@
 
         lastPeData = data;
         currentStock = { symbol: data.symbol, name: data.name };
+        document.getElementById('pe-hero-title').innerHTML = `${data.name} <em>${data.symbol} · 估值水位</em>`;
         updateFavBtn();
         renderWatchlist(data.name);
 
@@ -850,6 +884,7 @@
       const c = getThemeColors();
       chartNav.setOption({
         backgroundColor: 'transparent',
+        color: [c.primary, c.red, c.green],
         title: { text: '后复权净值回测对比', textStyle: { color: c.fg, fontSize: 14, fontWeight: 600 } },
         tooltip: { trigger: 'axis' },
         legend: { data: ['三段式棘轮', '永久159915', '永久512890'], textStyle: { color: c.muted }, top: 26 },
